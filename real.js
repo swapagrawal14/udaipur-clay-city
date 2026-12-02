@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TilesRenderer } from '3d-tiles-renderer';
-import { GoogleCloudAuthPlugin, ReorientationPlugin, GLTFExtensionsPlugin, TileCompressionPlugin, UpdateOnChangePlugin } from '3d-tiles-renderer/plugins';
+import { CesiumIonAuthPlugin, GoogleCloudAuthPlugin, ReorientationPlugin, GLTFExtensionsPlugin, TileCompressionPlugin, UpdateOnChangePlugin } from '3d-tiles-renderer/plugins';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { Sky } from 'three/addons/objects/Sky.js';
@@ -9,7 +9,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 const qs = new URLSearchParams(location.search);
 let KEY = qs.get('key') || localStorage.getItem('gmaps_key') || '';
 if (qs.get('key')) localStorage.setItem('gmaps_key', KEY);
-if (!KEY) { KEY = (prompt('Google Maps API key (Map Tiles API) daalo. Ye sirf aapke browser mein save hogi.') || '').trim(); if (KEY) localStorage.setItem('gmaps_key', KEY); }
+if (!KEY) { KEY = (prompt('Cesium ion token ya Google Maps API key daalo. Ye sirf aapke browser mein save hogi.') || '').trim(); if (KEY) localStorage.setItem('gmaps_key', KEY); }
 const LAT0 = 24.6000, LON0 = 73.7780;
 
 // ---------- helpers ----------
@@ -60,8 +60,10 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7560, 2.2));
 const sun = new THREE.DirectionalLight(0xfff0dd, 2.4); sun.position.copy(sunDir).multiplyScalar(500); scene.add(sun);
 
 // ---------- Google Photorealistic 3D Tiles ----------
-const tiles = new TilesRenderer('https://tile.googleapis.com/v1/3dtiles/root.json');
-tiles.registerPlugin(new GoogleCloudAuthPlugin({ apiToken: KEY, autoRefreshToken: true }));
+// Google key (AIza...) -> Google Map Tiles API directly; Cesium ion token (eyJ...) -> same Google 3D tiles via ion asset 2275207 (free plan, no card)
+const ION = KEY.startsWith('eyJ');
+const tiles = new TilesRenderer(ION ? undefined : 'https://tile.googleapis.com/v1/3dtiles/root.json');
+tiles.registerPlugin(ION ? new CesiumIonAuthPlugin({ apiToken: KEY, assetId: '2275207', autoRefreshToken: true }) : new GoogleCloudAuthPlugin({ apiToken: KEY, autoRefreshToken: true }));
 tiles.registerPlugin(new TileCompressionPlugin());
 const draco = new DRACOLoader().setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
 tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: draco }));
