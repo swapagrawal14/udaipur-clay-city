@@ -12,16 +12,22 @@
 </div>
 <canvas id="mini" width="300" height="300"></canvas>
 <div id="topbar">
+  <button id="btnMap">🗺️ Map</button>
   <button id="btnPlaces">📍 Jagah</button>
   <button id="btnCam">🎥 Camera</button>
   <button id="btnHelp">?</button>
+</div>
+<div id="nav" class="hidden"><div id="navArrow">➤</div><div id="navTxt"></div><button id="navX">✕</button></div>
+<div id="bigmap" class="hidden"><canvas id="bmc"></canvas>
+  <div id="bmTop"><div id="bmInfo"></div><button id="bmClose">✕ Band</button></div>
+  <div id="bmBtns"><button id="bmIn">＋</button><button id="bmOut">－</button><button id="bmMe">◎</button><button id="bmGo">⚡ Wahan pahuncho</button></div>
 </div>
 <div id="places" class="panel hidden"></div>
 <div id="help" class="panel hidden">
   <b>Kaise chalayein</b><br>
   Phone: neeche ke buttons, left/right se modo, ⬆ race, ⬇ brake/reverse.<br>
   Laptop: W A S D ya arrow keys, Space = brake, C = camera.<br><br>
-  Sadkein, gaon ke naam aur jagah OpenStreetMap ke asli data se hain. Jahan OSM mein building nahi hai, wahan sadak ke kinare ghar andaaze se banaye gaye hain.<br><br>
+  Sadkein, gaon ke naam aur jagah OpenStreetMap ke asli data se hain. Ghar aur buildings Overture Maps ke asli footprints se hain, upar Google ki satellite photo. 🗺️ Map ya M dabao, jagah pe tap karo, baingani GPS rasta sadak pe ban jayega.<br><br>
   <small>Map data © OpenStreetMap contributors (ODbL)</small>
 </div>
 <div id="pad">
@@ -29,5 +35,5 @@
   <div class="pr"><button data-k="up">▲</button><button data-k="down">▼</button></div>
 </div>
 
-<script type="module" src="real.bundle.js?v=3"></script>
+<script type="module" src="real.bundle.js?v=5"></script>
 </body></html>
