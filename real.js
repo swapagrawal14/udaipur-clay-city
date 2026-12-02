@@ -7,7 +7,9 @@ import { Sky } from 'three/addons/objects/Sky.js';
 
 // ---- API key: never stored in the repo. Asked once, kept in this browser only.
 const qs = new URLSearchParams(location.search);
-let KEY = qs.get('key') || localStorage.getItem('gmaps_key') || '';
+// public Cesium ion token (Swapnil's account, restricted to this site) so anyone can play without setup
+const PUBLIC_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6InhWWHc3UTR4THE1bG12U1UiLCJqdGkiOiIxNDM3OTMzZS1mN2U2LTQwZmMtOWFkNC03OTUwYTQ5ZThkYmQiLCJpZCI6NTYxMDUyLCJpc3MiOiJodHRwczovL2FwaS5jZXNpdW0uY29tIiwiYXVkIjoidW5kZWZpbmVkX2RlZmF1bHQiLCJpYXQiOjE3OTYxOTA5MTN9.K9qDSSjK1eHfmg2wxeTg8NWPUKUrusZKMmAwYcosCO4';
+let KEY = qs.get('key') || localStorage.getItem('gmaps_key') || PUBLIC_TOKEN;
 if (qs.get('key')) localStorage.setItem('gmaps_key', KEY);
 if (!KEY) { KEY = (prompt('Cesium ion token ya Google Maps API key daalo. Ye sirf aapke browser mein save hogi.') || '').trim(); if (KEY) localStorage.setItem('gmaps_key', KEY); }
 const LAT0 = 24.6000, LON0 = 73.7780;
