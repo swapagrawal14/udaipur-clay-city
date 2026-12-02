@@ -186,52 +186,62 @@ for (const b of D.bld) {
 }
 if (realB.length) { const m = new THREE.Mesh(merge(realB), clay(0xfff0dc)); m.castShadow = m.receiveShadow = true; scene.add(m); }
 
-// procedural houses along roads (where OSM has none)
-const houses = [];
-for (const r of D.roads) {
-  if (!['residential', 'unclassified', 'tertiary', 'living_street', 'trunk'].includes(r.c)) continue;
-  const pts = r.p;
-  for (let k = 0; k < pts.length - 1; k++) {
-    const a = pts[k], b = pts[k + 1]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 6) continue;
-    const dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L; const nx = -dz, nz = dx; const ang = Math.atan2(dx, dz);
-    for (let s = 5; s < L - 4; s += rr(11, 16)) {
-      for (const side of [1, -1]) {
-        if (rnd() < (r.c === 'trunk' ? .8 : .18)) continue;
-        const w = rr(8, 13), d = rr(8, 12); const off = r.w / 2 + 3 + d / 2 + (r.c === 'trunk' ? 6 : 0);
-        const x = a[0] + dx * s + nx * off * side, z = a[1] + dz * s + nz * off * side;
-        if (!inR([x, z], LIM)) continue;
-        const nr = nearestRoad(x, z); if (nr.d < Math.max(w, d) * .5 + 1.5) continue;
-        if (!areaFree(x, z, w / 2, d / 2)) continue; mark(x, z, w / 2 + 1, d / 2 + 1);
-        const floors = rnd() < .55 ? 1 : (rnd() < .7 ? 2 : 3);
-        houses.push({ x, z, w, d, h: floors * 3.3 + .6, ang, c: pick(PALETTE.houses), tank: rnd() < .35, chh: rnd() < .06 });
+// REAL building footprints (Overture Maps: Google + Microsoft open buildings)
+const hsh = (n) => { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); return ((n ^ (n >>> 15)) >>> 0) / 4294967296; };
+const BH = []; // for collision rasterising
+{
+  const P = [], N = [], Cl = [], WIN = []; const col = new THREE.Color(), top = new THREE.Color();
+  let bi = 0;
+  for (const rec of D.ob) {
+    const area = rec[0]; const pts = []; for (let i = 1; i < rec.length; i += 2) pts.push([rec[i], rec[i + 1]]);
+    if (!inR(pts[0])) continue; bi++;
+    const r1 = hsh(bi * 7 + 3), r2 = hsh(bi * 13 + 5);
+    const floors = area < 50 ? 1 : area < 140 ? (r1 < .5 ? 1 : 2) : area < 450 ? (r1 < .35 ? 1 : r1 < .8 ? 2 : 3) : (r1 < .5 ? 2 : 3 + Math.floor(r2 * 2));
+    const h = floors * 3.2 + .7;
+    col.setHex(PALETTE.houses[Math.floor(r2 * PALETTE.houses.length)]); top.copy(col).offsetHSL(0, -.08, .07);
+    // orientation (signed area) -> outward normals
+    let sa = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; sa += p[0] * q[1] - q[0] * p[1]; }
+    const sgn = sa > 0 ? 1 : -1;
+    // walls
+    let longest = []; 
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[(i + 1) % pts.length]; const ex = q[0] - p[0], ez = q[1] - p[1]; const L = Math.hypot(ex, ez); if (L < .01) continue;
+      const nx = sgn * ez / L, nz = -sgn * ex / L;
+      const shade = .86 + .14 * Math.max(0, nx * .5 + nz * -.3);
+      const v = [[p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], h, q[1]], [p[0], h, p[1]]];
+      for (const k of [0, 1, 2, 0, 2, 3]) { P.push(...v[k]); N.push(nx, 0, nz); Cl.push(col.r * shade, col.g * shade, col.b * shade); }
+      longest.push([L, p, ex / L, ez / L, nx, nz]);
+    }
+    // roof cap + parapet colour
+    const contour = pts.map(p => new THREE.Vector2(p[0], p[1]));
+    const tris = THREE.ShapeUtils.triangulateShape(contour, []);
+    for (const t of tris) for (const k of (sgn > 0 ? [t[0], t[2], t[1]] : t)) { P.push(pts[k][0], h, pts[k][1]); N.push(0, 1, 0); Cl.push(top.r, top.g, top.b); }
+    // windows on the two longest walls
+    longest.sort((a, b) => b[0] - a[0]);
+    for (const [L, p, dx, dz, nx, nz] of longest.slice(0, 2)) {
+      if (L < 5) continue; const n = Math.floor((L - 1.5) / 3.4);
+      for (let f = 0; f < floors; f++) for (let k = 0; k < n; k++) {
+        const t = (L - (n - 1) * 3.4) / 2 + k * 3.4; const door = f === 0 && k === Math.floor(n / 2) && floors < 4;
+        WIN.push(p[0] + dx * t + nx * .06, door ? 1.15 : f * 3.2 + 1.85, p[1] + dz * t + nz * .06, Math.atan2(nx, nz), door ? 1 : 0);
       }
     }
+    BH.push(pts);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cl, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2));
+  const mesh = new THREE.Mesh(g, clay(0xffffff, { vertexColors: true, bumpScale: .6 })); mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh);
+  const nW = Math.min(WIN.length / 5, 90000); const wq = new THREE.PlaneGeometry(1, 1);
+  const wm = new THREE.InstancedMesh(wq, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .6 }), nW);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), C = new THREE.Color(), Y = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < nW; i++) { const o = i * 5; Q.setFromAxisAngle(Y, WIN[o + 3]); const door = WIN[o + 4]; M.compose(V.set(WIN[o], WIN[o + 1], WIN[o + 2]), Q, door ? S.set(1.3, 2.3, 1) : S.set(1.4, 1.3, 1)); wm.setMatrixAt(i, M); wm.setColorAt(i, C.setHex(door ? 0x8a4b2e : 0x4c6f86)); }
+  scene.add(wm); console.log('real buildings', BH.length, 'windows', nW);
+  // rasterise into occupancy grid for collisions / tree placement
+  for (const pts of BH) {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+    for (let x = Math.floor(x0 / OC) * OC + OC / 2; x < x1; x += OC) for (let z = Math.floor(z0 / OC) * OC + OC / 2; z < z1; z += OC) if (inPolyB(x, z, pts)) occ.add(okey(x, z));
   }
 }
-{
-  const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, .5, 0);
-  const hm = new THREE.InstancedMesh(box, clay(0xffffff), houses.length); hm.castShadow = hm.receiveShadow = true;
-  const par = new THREE.BoxGeometry(1, 1, 1); par.translate(0, .5, 0);
-  const pm = new THREE.InstancedMesh(par, clay(0xffffff), houses.length);
-  const win = new THREE.BoxGeometry(1, 1, 1);
-  const tanks = houses.filter(h => h.tank); const tg = new THREE.CylinderGeometry(.9, .9, 1.6, 10); tg.translate(0, .8, 0);
-  const tm = new THREE.InstancedMesh(tg, clay(0x3a3a3a), tanks.length); tm.castShadow = true;
-  const chs = houses.filter(h => h.chh); const cg = new THREE.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-  const cm = new THREE.InstancedMesh(cg, clay(0xfff7ea), chs.length); cm.castShadow = true;
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), C = new THREE.Color(), Y = new THREE.Vector3(0, 1, 0);
-  houses.forEach((h, i) => {
-    Q.setFromAxisAngle(Y, h.ang); M.compose(V.set(h.x, 0, h.z), Q, S.set(h.w, h.h, h.d)); hm.setMatrixAt(i, M); hm.setColorAt(i, C.setHex(h.c));
-    M.compose(V.set(h.x, h.h, h.z), Q, S.set(h.w + .5, .7, h.d + .5)); pm.setMatrixAt(i, M); pm.setColorAt(i, C.setHex(h.c).offsetHSL(0, -.05, -.06));
-  });
-  tanks.forEach((h, i) => { M.compose(V.set(h.x + h.w * .2, h.h + .7, h.z + h.d * .2), Q.identity(), S.set(1, 1, 1)); tm.setMatrixAt(i, M); });
-  chs.forEach((h, i) => { M.compose(V.set(h.x, h.h + .7, h.z), Q.identity(), S.set(2.2, 2.6, 2.2)); cm.setMatrixAt(i, M); });
-  // windows + doors (clay dark insets)
-  const wins = []; houses.forEach(h => { const fl = Math.round((h.h - .6) / 3.3); for (let f = 0; f < fl; f++) for (const sd of [1, -1]) for (const k of [-.25, .25]) { if (f === 0 && sd === 1 && k < 0) { wins.push([h, k * h.w, sd, 1.15, 1.3, 2.3, 1]); continue; } wins.push([h, k * h.w, sd, f * 3.3 + 1.9, 1.5, 1.4, 0]); } });
-  const wg = new THREE.BoxGeometry(1, 1, 1); const wm = new THREE.InstancedMesh(wg, clay(0xffffff), wins.length);
-  const R = new THREE.Vector3();
-  wins.forEach(([h, ox, sd, y, ww, wh, door], i) => { Q.setFromAxisAngle(Y, h.ang); R.set(ox, 0, sd * (h.d / 2 + .08)).applyQuaternion(Q); M.compose(V.set(h.x + R.x, y, h.z + R.z), Q, S.set(ww, wh, .3)); wm.setMatrixAt(i, M); wm.setColorAt(i, C.setHex(door ? 0x8a4b2e : 0x4c6f86)); });
-  scene.add(hm, pm, tm, cm, wm); console.log('houses', houses.length, 'windows', wins.length);
-}
+function inPolyB(x, z, P) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { if (((P[i][1] > z) !== (P[j][1] > z)) && (x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0])) c = !c; } return c; }
 
 // ---------- trees & hills ----------
 function inPoly(x, z, P) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { if (((P[i][1] > z) !== (P[j][1] > z)) && (x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0])) c = !c; } return c; }
@@ -281,7 +291,8 @@ function pin(x, z, col, h = 16) {
   const dot = new THREE.Mesh(new THREE.SphereGeometry(1.4, 16, 12), clay(0xfff7ec)); dot.position.set(0, h, 2.9); g.add(dot);
   g.children.forEach(c => c.castShadow = true); g.position.set(x, 0, z); scene.add(g); return g;
 }
-for (const p of D.pois) { if (!inR(p.p)) continue; const sp = SPECIAL[p.n]; const g = pin(p.p[0], p.p[1], sp ? 0xe2573a : 0x4a90c9, sp ? 22 : 15); landmarks.push({ name: sp || p.n, x: p.p[0], z: p.p[1], g, kind: sp ? 'me' : 'poi' }); }
+for (const p of D.pois) { if (!inR(p.p) || !SPECIAL[p.n]) continue; const sp = SPECIAL[p.n]; const g = pin(p.p[0], p.p[1], sp ? 0xe2573a : 0x4a90c9, sp ? 22 : 15); landmarks.push({ name: sp || p.n, x: p.p[0], z: p.p[1], g, kind: sp ? 'me' : 'poi' }); }
+for (const p of (D.op || [])) { if (!inR(p.p)) continue; const big = /college|university|hospital|high_school|school/.test(p.c); const g = big ? pin(p.p[0], p.p[1], p.key ? 0xe2573a : 0x4a90c9, p.key ? 22 : 16) : null; landmarks.push({ name: p.n, icon: p.i, x: p.p[0], z: p.p[1], g, kind: p.key ? 'me' : (big ? 'poi' : 'shop') }); }
 for (const p of D.places) { if (!p.n || !inR(p.p, LIM + 600)) continue; landmarks.push({ name: p.n, x: p.p[0], z: p.p[1], kind: 'place' }); }
 // campus: clay gate + blocks around PAHER node (stylised marker, not real footprint)
 {
@@ -332,9 +343,11 @@ function spawnAt(x, z) {
   car.v = 0; camInit = false;
 }
 const startP = D.pois.find(p => p.n === 'Pacific Institute of Technology') || { p: [0, 0] };
-{ // nearest main-ish road to the campus
-  let best = null, bd = 1e9; for (const s of segs) { const r = D.roads[s.ri]; if (!['trunk', 'tertiary', 'unclassified'].includes(r.c)) continue; const [d] = segDist(startP.p[0], startP.p[1], s); if (d < bd) { bd = d; best = s; } }
-  if (best) { car.x = (best.a[0] + best.b[0]) / 2; car.z = (best.a[1] + best.b[1]) / 2; car.h = Math.atan2(best.b[0] - best.a[0], best.b[1] - best.a[1]); } else spawnAt(startP.p[0], startP.p[1]);
+{ // start: road in front of St. George (USM) School, Jamuna Nagar, Debari
+  const S0 = D.start || [0, 0]; let best = null, bd = 1e9, bt = 0;
+  for (const s of segs) { const [d, t] = segDist(S0[0], S0[1], s); if (d < bd) { bd = d; best = s; bt = t; } }
+  if (best) { car.x = best.a[0] + (best.b[0] - best.a[0]) * bt; car.z = best.a[1] + (best.b[1] - best.a[1]) * bt; car.h = Math.atan2(best.b[0] - best.a[0], best.b[1] - best.a[1]); }
+  const sp = pin(S0[0], S0[1], 0xf2b33d, 12); landmarks.push({ name: 'Start', icon: '🏠', x: car.x, z: car.z, g: sp, kind: 'me' }); sp.position.set(car.x + (S0[0] - car.x) * -1.6, 0, car.z + (S0[1] - car.z) * -1.6); window.__start = [car.x, car.z, car.h];
 }
 
 // ---------- input ----------
@@ -358,17 +371,31 @@ document.getElementById('btnPlaces').onclick = () => { placesEl.classList.toggle
 }
 
 // ---------- labels ----------
-const labelEls = landmarks.map(l => { const d = document.createElement('div'); d.className = 'lbl ' + l.kind; d.textContent = l.name; document.body.appendChild(d); return d; });
+const labelEls = landmarks.map(l => { const d = document.createElement('div'); d.className = 'lbl ' + l.kind; d.textContent = (l.icon ? l.icon + ' ' : '') + l.name; document.body.appendChild(d); return d; });
 const v3 = new THREE.Vector3();
 function updateLabels() {
+  const cand = [];
   landmarks.forEach((l, i) => {
-    const el = labelEls[i]; const dist = Math.hypot(l.x - car.x, l.z - car.z); const maxD = l.kind === 'place' ? 1400 : 520;
-    if (dist > maxD) { el.style.display = 'none'; return; }
-    v3.set(l.x, l.kind === 'place' ? 40 : (l.kind === 'me' ? 28 : 21), l.z).project(camera);
-    if (v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1) { el.style.display = 'none'; return; }
-    el.style.display = 'block'; el.style.left = ((v3.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - v3.y) / 2 * innerHeight) + 'px';
-    el.style.opacity = clamp(1.4 - dist / maxD, .25, 1);
+    const el = labelEls[i]; const dist = Math.hypot(l.x - car.x, l.z - car.z);
+    const maxD = l.kind === 'place' ? 1400 : l.kind === 'shop' ? 220 : l.kind === 'me' ? 900 : 450;
+    el._show = false;
+    if (dist > maxD || (l.name === 'Start' && dist < 35)) return;
+    v3.set(l.x, l.kind === 'place' ? 40 : (l.g ? 26 : 9), l.z).project(camera);
+    if (v3.z > 1 || Math.abs(v3.x) > 1.05 || Math.abs(v3.y) > 1.05) return;
+    const pr = l.kind === 'me' ? 0 : l.kind === 'place' ? 1 : l.kind === 'poi' ? 2 : 3;
+    cand.push({ el, l, dist, pr, x: (v3.x + 1) / 2 * innerWidth, y: (1 - v3.y) / 2 * innerHeight });
   });
+  cand.sort((a, b) => a.pr - b.pr || a.dist - b.dist);
+  const placed = []; const MAX = innerWidth < 600 ? 6 : 10;
+  for (const c of cand) {
+    if (placed.length >= MAX) break;
+    const w = c.l.name.length * 7.5 + 34, h = 28; const r = [c.x - w / 2, c.y - h, c.x + w / 2, c.y];
+    if (r[1] < 150 && r[2] > innerWidth - 170) continue; // keep minimap area clear
+    if (placed.some(p => !(r[2] < p[0] || r[0] > p[2] || r[3] < p[1] || r[1] > p[3]))) continue;
+    placed.push(r); c.el._show = true; c.el.style.left = c.x + 'px'; c.el.style.top = c.y + 'px';
+    c.el.style.opacity = clamp(1.3 - c.dist / 900, .55, 1);
+  }
+  labelEls.forEach(el => { const d = el._show ? 'block' : 'none'; if (el.style.display !== d) el.style.display = d; });
 }
 
 // ---------- minimap ----------
