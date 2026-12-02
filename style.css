@@ -1,0 +1,28 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#f3dcc0;font-family:"Baloo 2",ui-rounded,"Trebuchet MS",system-ui,sans-serif;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#loader{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#ffe9cf,#e9b98d);color:#5a2d1a;transition:opacity .6s}
+#loader .lt{font-size:34px;font-weight:800;letter-spacing:.5px;text-shadow:0 3px 0 #f7cfa6}
+#loader .ls{margin-top:8px;font-size:15px;opacity:.75}
+#loader.gone{opacity:0;pointer-events:none}
+#hud{position:fixed;left:14px;top:14px;z-index:5;pointer-events:none}
+#roadname{background:#fff7ec;color:#5a2d1a;border-radius:16px;padding:8px 14px;font-weight:800;font-size:16px;box-shadow:0 4px 0 #d9a77c,0 8px 18px rgba(90,45,26,.25);max-width:62vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#speed{margin-top:8px;display:inline-block;background:#5a2d1a;color:#ffe6c4;border-radius:14px;padding:6px 12px;font-size:13px;box-shadow:0 4px 0 #2f150b}
+#speed b{font-size:18px}
+#mini{position:fixed;right:14px;top:14px;width:132px;height:132px;border-radius:50%;z-index:5;background:#f6e2c7;box-shadow:0 0 0 5px #fff7ec,0 5px 0 5px #d9a77c,0 12px 22px rgba(90,45,26,.3)}
+#topbar{position:fixed;left:14px;top:96px;z-index:6;display:flex;gap:8px}
+#topbar button,.panel button{font:inherit;font-weight:700;border:0;border-radius:14px;padding:8px 12px;background:#fff7ec;color:#5a2d1a;box-shadow:0 4px 0 #d9a77c;cursor:pointer}
+#topbar button:active,.panel button:active{transform:translateY(3px);box-shadow:0 1px 0 #d9a77c}
+.panel{position:fixed;left:14px;top:146px;z-index:7;max-width:min(340px,86vw);max-height:56vh;overflow:auto;background:#fff7ec;color:#5a2d1a;border-radius:18px;padding:14px;box-shadow:0 5px 0 #d9a77c,0 14px 30px rgba(90,45,26,.3);font-size:14px;line-height:1.45}
+.panel.hidden{display:none}
+#places button{display:block;width:100%;text-align:left;margin:0 0 8px;font-size:14px}
+#places small{opacity:.6;font-weight:500}
+#pad{position:fixed;left:0;right:0;bottom:18px;z-index:6;display:flex;justify-content:space-between;padding:0 18px;pointer-events:none}
+#pad div{display:flex;gap:12px;pointer-events:auto}
+#pad .pr{flex-direction:column-reverse}
+#pad button{width:72px;height:72px;border-radius:50%;border:0;font-size:26px;color:#5a2d1a;background:#fff7ec;box-shadow:0 6px 0 #d9a77c,0 12px 20px rgba(90,45,26,.25);touch-action:none}
+#pad button.on{transform:translateY(4px);box-shadow:0 2px 0 #d9a77c;background:#ffe2bd}
+@media (hover:hover) and (pointer:fine){#pad{opacity:.55}}
+.lbl{position:fixed;z-index:4;transform:translate(-50%,-100%);pointer-events:none;background:#fff7ec;color:#5a2d1a;font-weight:800;font-size:12px;padding:4px 9px;border-radius:12px;box-shadow:0 3px 0 #d9a77c;white-space:nowrap}
+.lbl.place{background:#5a2d1a;color:#ffe6c4;box-shadow:0 3px 0 #2f150b;font-size:13px}
+.lbl.me{background:#e2573a;color:#fff;box-shadow:0 3px 0 #9c3220}

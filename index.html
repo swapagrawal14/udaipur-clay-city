@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="hi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Udaipur Clay City · Debari</title>
+<link rel="stylesheet" href="style.css">
+</head><body>
+<div id="loader"><div class="lt">Udaipur Clay City</div><div class="ls">mitti se ban rahi hai sheher…</div></div>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="roadname">—</div>
+  <div id="speed"><b>0</b> km/h</div>
+</div>
+<canvas id="mini" width="300" height="300"></canvas>
+<div id="topbar">
+  <button id="btnPlaces">📍 Jagah</button>
+  <button id="btnCam">🎥 Camera</button>
+  <button id="btnHelp">?</button>
+</div>
+<div id="places" class="panel hidden"></div>
+<div id="help" class="panel hidden">
+  <b>Kaise chalayein</b><br>
+  Phone: neeche ke buttons, left/right se modo, ⬆ race, ⬇ brake/reverse.<br>
+  Laptop: W A S D ya arrow keys, Space = brake, C = camera.<br><br>
+  Sadkein, gaon ke naam aur jagah OpenStreetMap ke asli data se hain. Jahan OSM mein building nahi hai, wahan sadak ke kinare ghar andaaze se banaye gaye hain.<br><br>
+  <small>Map data © OpenStreetMap contributors (ODbL)</small>
+</div>
+<div id="pad">
+  <div class="pl"><button data-k="left">◀</button><button data-k="right">▶</button></div>
+  <div class="pr"><button data-k="up">▲</button><button data-k="down">▼</button></div>
+</div>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+<script type="module" src="main.js"></script>
+</body></html>
