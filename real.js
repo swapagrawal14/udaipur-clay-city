@@ -67,7 +67,10 @@ tiles.registerPlugin(ION ? new CesiumIonAuthPlugin({ apiToken: KEY, assetId: '22
 tiles.registerPlugin(new TileCompressionPlugin());
 const draco = new DRACOLoader().setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
 tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: draco }));
-tiles.registerPlugin(new ReorientationPlugin({ lat: LAT0 * Math.PI / 180, lon: LON0 * Math.PI / 180, height: 0, recenter: true }));
+// put Debari at the origin: ECEF -> local East-Up-South frame (x east, y up, z south)
+{ const enu = new THREE.Matrix4(); tiles.ellipsoid.getEastNorthUpFrame(LAT0 * Math.PI / 180, LON0 * Math.PI / 180, 0, enu);
+  const m = new THREE.Matrix4().makeRotationX(-Math.PI / 2).multiply(enu.invert());
+  m.decompose(tiles.group.position, tiles.group.quaternion, tiles.group.scale); tiles.group.updateMatrixWorld(true); }
 tiles.errorTarget = 6;
 tiles.setCamera(camera); tiles.setResolutionFromRenderer(camera, renderer);
 scene.add(tiles.group);
@@ -78,7 +81,7 @@ tiles.addEventListener('load-error', e => { tilesErr = String(e.error || e); con
 const ray = new THREE.Raycaster(); ray.firstHitOnly = true; const DOWN = new THREE.Vector3(0, -1, 0);
 let groundY = null; const gyCache = new Map();
 function sampleGround(x, z, guess) {
-  ray.set(new THREE.Vector3(x, (guess ?? 0) + 250, z), DOWN); ray.far = 1000;
+  ray.set(new THREE.Vector3(x, 3000, z), DOWN); ray.far = 3600;
   const hit = ray.intersectObject(tiles.group, true)[0];
   return hit ? hit.point.y : null;
 }
@@ -219,7 +222,7 @@ function updateLabels() {
     const maxD = l.kind === 'place' ? 1400 : l.kind === 'shop' ? 220 : l.kind === 'me' ? 900 : 450;
     el._show = false;
     if (dist > maxD || (l.name === 'Start' && dist < 35)) return;
-    v3.set(l.x, (groundY ?? 0) + (l.kind === 'place' ? 40 : (l.g ? 26 : 9)), l.z).project(camera);
+    v3.set(l.x, (groundY ?? 540) + (l.kind === 'place' ? 40 : (l.g ? 26 : 9)), l.z).project(camera);
     if (v3.z > 1 || Math.abs(v3.x) > 1.05 || Math.abs(v3.y) > 1.05) return;
     const pr = l.kind === 'me' ? 0 : l.kind === 'place' ? 1 : l.kind === 'poi' ? 2 : 3;
     cand.push({ el, l, dist, pr, x: (v3.x + 1) / 2 * innerWidth, y: (1 - v3.y) / 2 * innerHeight });
@@ -298,8 +301,8 @@ function step(dt) {
 function frame() {
   const dt = Math.min(clock.getDelta(), 1 / 20); const t = clock.elapsedTime;
   const nr = step(dt);
-  if ((frameN++ % 3) === 0) { const gy = sampleGround(car.x, car.z, groundY); if (gy !== null) groundY = groundY === null ? gy : groundY + (gy - groundY) * .5; }
-  const GY = groundY ?? 0;
+  if ((frameN++ % 3) === 0) { const gy = sampleGround(car.x, car.z, groundY); if (gy !== null && gy > 300 && gy < 1200) groundY = groundY === null ? gy : groundY + (gy - groundY) * .5; }
+  const GY = groundY ?? 540;
   scooty.position.set(car.x, GY + .05 + Math.abs(Math.sin(t * 14)) * .03 * Math.min(1, Math.abs(car.v) / 5), car.z);
   scooty.rotation.set(0, car.h, -car.steer * .18 * clamp(car.v / 10, 0, 1));
   scooty.userData.wheels.forEach(w => w.rotation.x += car.v * dt * 2);
@@ -326,6 +329,6 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 
 // expose for screenshots / debugging
 window.__clayT = performance.now();
-window.__clay = { car, spawnAt, keys, setCam: m => { camMode = m; camInit = false; }, landmarks, skipIntro: () => { intro = 1; camInit = false; } };
+window.__clay = { car, spawnAt, keys, setCam: m => { camMode = m; camInit = false; }, landmarks, sampleGround, tiles, gy: () => groundY, skipIntro: () => { intro = 1; camInit = false; } };
 document.getElementById('loader').classList.add('gone');
 requestAnimationFrame(frame);
